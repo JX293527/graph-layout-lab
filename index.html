@@ -1,0 +1,1902 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图布局实验控制台</title>
+<meta name="description" content="纯前端图布局实验控制台：调图类型、规模与布局算法，实时查看统计、平面性、3D 视点、锚定强度，并生成 A3 / A4 命令。">
+<link rel="icon" href="data:,">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0f1318; --panel:#161b22; --line:#2a3441;
+  --text:#dbe4ee; --muted:#8b9aab; --accent:#5fa8ff;
+  --pos:#7ee0b8; --warn:#f0a05a; --neg:#ef7a72;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background:var(--bg); color:var(--text);
+  font:13px/1.58 "Segoe UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.app{display:grid;grid-template-columns:186px minmax(0,1fr);min-height:100vh}
+.side{
+  border-right:1px solid var(--line);background:#0d1116;
+  padding:18px 12px;display:flex;flex-direction:column;gap:16px;
+  position:sticky;top:0;height:100vh;
+}
+.brand{font-size:15px;font-weight:600;letter-spacing:.02em;line-height:1.35;padding:0 6px}
+.brand span{display:block;margin-top:4px;color:var(--muted);font-size:11px;font-weight:400;letter-spacing:0}
+nav{display:flex;flex-direction:column;gap:4px}
+nav a{
+  display:block;padding:8px 10px;border:1px solid transparent;border-radius:6px;
+  color:var(--muted);text-decoration:none;font-size:12.5px;line-height:1.4;
+}
+nav a:hover{color:var(--text);background:#131920}
+nav a.on{color:var(--accent);background:#172433;border-color:#22364d}
+.side-foot{margin-top:auto;padding:0 6px;color:#8190a4;font-size:11px;line-height:1.55}
+.main{min-width:0;width:100%;max-width:1280px;padding:20px 24px 36px}
+.mod{display:none}
+.mod.on{display:block}
+h1{font-size:15px;font-weight:600;margin:0 0 4px;letter-spacing:.01em}
+.sub{color:var(--muted);font-size:12px;margin:0 0 14px}
+.linkbar{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid #1e2630;
+}
+.linkbar .lk{color:var(--muted);font-size:11.5px;margin-right:auto}
+.link-note{color:var(--accent);font-size:11.5px}
+.url-note{
+  margin:0 0 14px;padding:9px 11px;border:1px solid #5c472f;border-left:3px solid var(--warn);
+  border-radius:7px;background:#261d12;color:#f3c9a1;font-size:12px;line-height:1.6;
+}
+.url-note b{color:var(--warn);font-weight:600}
+.work{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}
+.params{display:flex;flex-direction:column;gap:12px;min-width:0}
+.results{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.card-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin-bottom:9px;color:var(--muted);font-size:11.5px;line-height:1.4;
+}
+.controls{display:flex;flex-direction:column;gap:12px}
+.ctl{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:12px}
+.ctl .hint{color:#8190a4;font-size:11px;font-weight:400}
+select,input[type=number],input[type=text]{
+  width:100%;min-width:0;background:#0f141b;color:var(--text);
+  border:1px solid var(--line);border-radius:6px;padding:7px 8px;
+  font:inherit;font-size:12.5px;
+}
+select:disabled,input:disabled{opacity:.55;cursor:not-allowed}
+select:focus,input:focus,button:focus,a:focus,.drop:focus{outline:2px solid #3f7fbf;outline-offset:2px}
+input[type=range]{width:100%;min-width:0;accent-color:var(--accent);margin:2px 0}
+input[type=range]:disabled{opacity:.5}
+.range-row{display:flex;align-items:center;gap:9px}
+.range-row output{
+  min-width:46px;text-align:right;color:var(--text);font-size:12px;
+  font-variant-numeric:tabular-nums;
+}
+.note{color:#8190a4;font-size:11.5px;line-height:1.5;margin:10px 0 0}
+.fig svg{display:block;width:100%;height:auto;border-radius:5px}
+.fig-note{color:#8190a4;font-size:11px;line-height:1.5;margin:7px 0 0}
+.table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.55;table-layout:auto}
+th{
+  color:var(--muted);font-size:11px;font-weight:500;text-align:left;
+  padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap;
+}
+td{padding:6px 8px;border-bottom:1px solid #1e2630;vertical-align:top;overflow-wrap:anywhere}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#1a222c}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--text)}
+td.exp{color:var(--muted)}
+.scroll-hint{display:none;color:#8190a4;font-size:11px;margin:6px 0 0}
+.concl{
+  display:flex;align-items:flex-start;gap:9px;
+  background:#131a22;border:1px solid var(--line);border-left:3px solid var(--accent);
+  border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.6;
+}
+.tag{
+  flex:none;margin-top:1px;padding:1px 7px;border-radius:99px;
+  border:1px solid;font-size:11px;line-height:1.5;white-space:nowrap;
+}
+.tag.pos{color:var(--pos);border-color:#2f5c4c;background:#12251f}
+.tag.neg{color:var(--neg);border-color:#5c3330;background:#261414}
+.tag.warn{color:var(--warn);border-color:#5c472f;background:#261d12}
+.sens{
+  margin:8px 0 0;padding:7px 10px;border-radius:6px;background:#10161d;
+  border:1px dashed #2a3441;color:var(--muted);font-size:11.5px;line-height:1.55;
+}
+.plots{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.plot{min-width:0;background:#10161d;border:1px solid #202a36;border-radius:7px;padding:8px}
+.plot-head{
+  display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  color:var(--muted);font-size:11.5px;margin:0 2px 6px;
+}
+.plot-head b{color:var(--text);font-weight:600;font-size:12px}
+.plot svg{display:block;width:100%;height:auto;border-radius:5px}
+.ov td:nth-child(1){color:var(--text);font-weight:500;white-space:nowrap}
+.ov td:nth-child(4){color:var(--muted)}
+.callout{
+  margin-top:12px;border:1px solid var(--line);border-left:3px solid var(--accent);
+  background:#131a22;border-radius:8px;padding:10px 12px;
+  color:var(--muted);font-size:12px;line-height:1.6;
+}
+.btn{
+  background:#1b2632;color:var(--text);border:1px solid #33445a;border-radius:6px;
+  padding:5px 11px;font:inherit;font-size:11.5px;cursor:pointer;min-width:62px;
+}
+.btn:hover{background:#223142;border-color:#41607f}
+.btn:active{transform:translateY(1px)}
+.btn.small{padding:4px 9px;min-width:0;font-size:11px;margin-top:8px}
+pre.cmd{
+  margin:0;padding:11px 12px;background:#0b0f14;border:1px solid #202a36;
+  border-radius:6px;color:#cfe0f2;font:12px/1.65 ui-monospace,"Cascadia Code",Consolas,monospace;
+  white-space:pre;overflow-x:auto;tab-size:2;
+}
+.warn-text{
+  margin:10px 0 0;padding:8px 10px;border:1px solid #5c3330;background:#261414;
+  border-radius:6px;color:var(--neg);font-size:12.5px;line-height:1.55;
+}
+.drop-card{margin-bottom:12px}
+.drop{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  min-height:88px;padding:14px;border:1px dashed #3a4a5e;border-radius:7px;
+  background:#10161d;color:var(--muted);text-align:center;cursor:pointer;
+}
+.drop:hover,.drop.over{border-color:var(--accent);background:#121c28;color:var(--text)}
+.drop b{font-size:12.5px;color:var(--text);font-weight:600}
+.drop span{font-size:11.5px;line-height:1.5}
+.file-hint{color:#8190a4;font-size:11px;line-height:1.5;margin:8px 0 0}
+.file-info{margin-top:8px;font-size:12px;line-height:1.6;color:var(--muted)}
+.file-info.ok{color:var(--pos)}
+.file-info.err{color:var(--neg)}
+.foot{
+  display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  margin-top:24px;color:#8190a4;font-size:11px;line-height:1.5;
+}
+#err-count.nonzero{color:var(--neg)}
+[hidden]{display:none!important}
+@media (max-width:999px){
+  .work{grid-template-columns:1fr}
+  .params{max-width:380px}
+}
+@media (max-width:900px){
+  .app{grid-template-columns:1fr}
+  .side{
+    position:static;height:auto;flex-direction:row;flex-wrap:wrap;
+    align-items:center;gap:10px;padding:10px 14px;
+    border-right:0;border-bottom:1px solid var(--line);
+  }
+  .brand{font-size:14px;padding:0}
+  .brand span{display:none}
+  nav{flex-direction:row;flex-wrap:wrap;gap:4px}
+  nav a{padding:6px 8px;font-size:12px}
+  .side-foot{display:none}
+  .main{padding:16px}
+}
+@media (max-width:720px){
+  .plots{grid-template-columns:1fr}
+}
+@media (max-width:699px){
+  .table-wrap table{min-width:540px}
+  .table-wrap table.ov{min-width:680px}
+  .scroll-hint{display:block}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">图布局实验控制台<span>A 档 · 纯前端</span></div>
+    <nav aria-label="模块导航">
+      <a href="?exp=overview" data-exp="overview">概览</a>
+      <a href="?exp=a0" data-exp="a0">A0 / A1 图统计与布局</a>
+      <a href="?exp=a2" data-exp="a2">A2 3D 视点偏好</a>
+      <a href="?exp=b3" data-exp="b3">B3 锚定强度</a>
+      <a href="?exp=cmd" data-exp="cmd">命令生成器 A3 / A4</a>
+    </nav>
+    <div class="side-foot">参数在左，结果在右。<br>文件仅在本机浏览器处理。</div>
+  </aside>
+
+  <main class="main">
+    <div class="linkbar">
+      <span class="lk">状态写入 URL，可分享；文件不写入链接。</span>
+      <button class="btn" id="copy-link" type="button">复制当前链接</button>
+      <span class="link-note" id="link-note" role="status" aria-live="polite"></span>
+    </div>
+    <div class="url-note" id="url-note" role="alert" hidden></div>
+
+    <section class="mod" id="overview">
+      <h1>概览</h1>
+      <p class="sub">A 档实验的前端部分：A0–B3 可在页内调参并立刻出结果；A3 / A4 只生成命令。</p>
+      <div class="card">
+        <div class="table-wrap">
+          <table class="ov" aria-label="模块与参数对照表">
+            <thead><tr><th>模块</th><th>可调参数</th><th>得到什么</th><th>对应文献</th></tr></thead>
+            <tbody>
+              <tr>
+                <td>A0 / A1</td>
+                <td>图类型、规模 n、布局算法、迭代次数、随机种子、拖入边表</td>
+                <td>SVG 布局图、统计指标表、平面性结论</td>
+                <td>A0 无文献（地基）；A1 ←《How to Draw a Planar Graph》GD 2026</td>
+              </tr>
+              <tr>
+                <td>A2</td>
+                <td>规模 n、3D 布局、视点数量、重叠权重、边长权重</td>
+                <td>最好 / 最差视点投影、对比表、综合得分</td>
+                <td>《Show Me Your Best Side》GD 2025</td>
+              </tr>
+              <tr>
+                <td>B3</td>
+                <td>图类型、规模 n、随机种子、锚定强度 λ</td>
+                <td>锚定布局预览、平均位移、交叉与边长对照</td>
+                <td>方法演示，不绑定论文</td>
+              </tr>
+              <tr>
+                <td>A3</td>
+                <td>graph、order、min_size</td>
+                <td>可复制的 bash 命令 + 预期值表</td>
+                <td>《BioFabric Motifs》EuroVis 2026</td>
+              </tr>
+              <tr>
+                <td>A4</td>
+                <td>data、nvar、discover</td>
+                <td>可复制的 bash 命令 + 预期值表</td>
+                <td>《Multi-outcome Causal Graphs》TVCG 31(1) 2025</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="scroll-hint">表格可左右滑动 →</p>
+      </div>
+      <div class="callout">本页是演示工具，不是论文复现。所有数字由当前图与当前布局实时计算；A3 / A4 不在页内运行。拖入的文件仅在本机浏览器处理，不会上传。</div>
+    </section>
+
+    <section class="mod" id="a0">
+      <h1>A0 / A1 · 图统计与布局质量</h1>
+      <p class="sub">六种图、三种布局，或拖入本地边表。换图、换算法、换种子，图和指标都会重算。</p>
+
+      <div class="card drop-card">
+        <div class="card-head"><span>本地边表</span><span>不上传 · 仅内存</span></div>
+        <div class="drop" id="dropzone" tabindex="0" role="button" aria-label="拖入或点击选择边表文件，支持 txt、csv、edges、mtx">
+          <b>拖入 .txt / .csv / .edges / .mtx</b>
+          <span>每行一条边：u v（空格或逗号分隔）；# 开头与空行忽略</span>
+          <input type="file" id="file-input" accept=".txt,.csv,.edges,.mtx" aria-label="选择边表文件" hidden>
+        </div>
+        <p class="file-hint">文件仅在本机浏览器处理，不会上传；节点上限 300。</p>
+        <div class="file-info" id="file-info" role="status" aria-live="polite"></div>
+        <button class="btn small" id="file-clear" type="button" hidden>清除本地边表</button>
+      </div>
+
+      <div class="work">
+        <div class="params">
+          <div class="card">
+            <div class="card-head">参数</div>
+            <div class="controls">
+              <label class="ctl" for="g-type">图类型
+                <select id="g-type">
+                  <option value="ring">环</option>
+                  <option value="grid">网格</option>
+                  <option value="complete">完全图</option>
+                  <option value="ba">无标度（BA）</option>
+                  <option value="ws">小世界（WS）</option>
+                  <option value="two" selected>双簇 + 桥</option>
+                  <option value="file" id="g-type-file" disabled>本地边表</option>
+                </select>
+              </label>
+              <label class="ctl" for="g-n">规模 n <span class="hint">4–300</span>
+                <div class="range-row">
+                  <input type="range" id="g-n" min="4" max="300" step="1" value="36">
+                  <output id="g-n-out" for="g-n">36</output>
+                </div>
+              </label>
+              <label class="ctl" for="g-layout">布局算法
+                <select id="g-layout">
+                  <option value="circular">圆形（对照）</option>
+                  <option value="spring" selected>力导向 FR</option>
+                  <option value="spectral">谱（Fiedler，近似）</option>
+                </select>
+              </label>
+              <label class="ctl" for="g-iter">迭代次数 <span class="hint">20–600</span>
+                <div class="range-row">
+                  <input type="range" id="g-iter" min="20" max="600" step="10" value="300">
+                  <output id="g-iter-out" for="g-iter">300</output>
+                </div>
+              </label>
+              <label class="ctl" for="g-seed">随机种子
+                <input type="number" id="g-seed" value="1" step="1">
+              </label>
+            </div>
+            <p class="note" id="g-note"></p>
+          </div>
+        </div>
+
+        <div class="results">
+          <div class="card fig">
+            <div class="card-head"><span>布局预览</span><span>自动缩放 · 居中</span></div>
+            <div id="g-svg"></div>
+            <p class="fig-note" id="g-fig-note"></p>
+          </div>
+          <div class="card">
+            <div class="card-head"><span>指标</span><span>值 / 说明</span></div>
+            <div class="table-wrap">
+              <table aria-label="图统计指标表">
+                <thead><tr><th>指标</th><th>值</th><th>说明</th></tr></thead>
+                <tbody id="g-tbody"></tbody>
+              </table>
+            </div>
+            <p class="scroll-hint">表格可左右滑动 →</p>
+          </div>
+          <div class="concl" id="g-concl"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="mod" id="a2">
+      <h1>A2 · 3D 视点偏好</h1>
+      <p class="sub">在 Fibonacci 视点池里找重叠少、边长均匀的正交投影。</p>
+      <div class="work">
+        <div class="params">
+          <div class="card">
+            <div class="card-head">参数</div>
+            <div class="controls">
+              <label class="ctl" for="v-n">规模 n <span class="hint">10–150</span>
+                <div class="range-row">
+                  <input type="range" id="v-n" min="10" max="150" step="1" value="50">
+                  <output id="v-n-out" for="v-n">50</output>
+                </div>
+              </label>
+              <label class="ctl" for="v-layout">3D 布局
+                <select id="v-layout">
+                  <option value="fr" selected>力导向（3D）</option>
+                  <option value="cube">立方体网格</option>
+                </select>
+              </label>
+              <label class="ctl" for="v-views">视点数量 <span class="hint">200–3000</span>
+                <div class="range-row">
+                  <input type="range" id="v-views" min="200" max="3000" step="100" value="1200">
+                  <output id="v-views-out" for="v-views">1200</output>
+                </div>
+              </label>
+              <label class="ctl" for="v-wo">重叠权重 <span class="hint">0–1</span>
+                <div class="range-row">
+                  <input type="range" id="v-wo" min="0" max="1" step="0.01" value="0.5">
+                  <output id="v-wo-out" for="v-wo">0.50</output>
+                </div>
+              </label>
+              <label class="ctl" for="v-we">边长权重 <span class="hint">0–1</span>
+                <div class="range-row">
+                  <input type="range" id="v-we" min="0" max="1" step="0.01" value="0.5">
+                  <output id="v-we-out" for="v-we">0.50</output>
+                </div>
+              </label>
+            </div>
+            <p class="note">两个权重自动归一化；综合得分 = 两项 z 分数的加权和（重叠取负）。</p>
+          </div>
+        </div>
+
+        <div class="results">
+          <div class="card">
+            <div class="card-head"><span>投影对比</span><span>正交视图</span></div>
+            <div class="plots">
+              <div class="plot">
+                <div class="plot-head"><b>最好视点</b><span>重叠少 · 边长匀</span></div>
+                <div id="v-best"></div>
+              </div>
+              <div class="plot">
+                <div class="plot-head"><b>最差视点</b><span>重叠多 · 边长乱</span></div>
+                <div id="v-worst"></div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span>视点对比</span><span>最好 vs 最差</span></div>
+            <div class="table-wrap">
+              <table aria-label="最好与最差视点对比表">
+                <thead><tr><th>指标</th><th>最好视点</th><th>最差视点</th></tr></thead>
+                <tbody id="v-tbody"></tbody>
+              </table>
+            </div>
+            <p class="scroll-hint">表格可左右滑动 →</p>
+            <p class="fig-note" id="v-note"></p>
+          </div>
+          <div class="concl" id="v-concl"></div>
+          <p class="sens" id="v-sens"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="mod" id="b3">
+      <h1>B3 · 锚定强度</h1>
+      <p class="sub">把力导向布局按 λ 拉向参考圆，观察位置稳定与边长、交叉的取舍。</p>
+      <div class="work">
+        <div class="params">
+          <div class="card">
+            <div class="card-head">参数</div>
+            <div class="controls">
+              <label class="ctl" for="b-type">图类型
+                <select id="b-type">
+                  <option value="ring">环</option>
+                  <option value="grid">网格</option>
+                  <option value="complete">完全图</option>
+                  <option value="ba">无标度（BA）</option>
+                  <option value="ws">小世界（WS）</option>
+                  <option value="two" selected>双簇 + 桥</option>
+                </select>
+              </label>
+              <label class="ctl" for="b-n">规模 n <span class="hint">4–300</span>
+                <div class="range-row">
+                  <input type="range" id="b-n" min="4" max="300" step="1" value="36">
+                  <output id="b-n-out" for="b-n">36</output>
+                </div>
+              </label>
+              <label class="ctl" for="b-seed">随机种子
+                <input type="number" id="b-seed" value="1" step="1">
+              </label>
+              <label class="ctl" for="b-lam">锚定强度 λ <span class="hint">0–0.9</span>
+                <div class="range-row">
+                  <input type="range" id="b-lam" min="0" max="0.9" step="0.05" value="0.2">
+                  <output id="b-lam-out" for="b-lam">0.20</output>
+                </div>
+              </label>
+            </div>
+            <p class="note" id="b-note">λ = 0 为纯 FR；λ 越大，布局越接近参考圆。</p>
+          </div>
+        </div>
+
+        <div class="results">
+          <div class="card fig">
+            <div class="card-head"><span>布局预览</span><span>FR + 圆形锚定</span></div>
+            <div id="b-svg"></div>
+            <p class="fig-note" id="b-fig-note"></p>
+          </div>
+          <div class="card">
+            <div class="card-head"><span>指标</span><span>值 / 说明</span></div>
+            <div class="table-wrap">
+              <table aria-label="锚定布局指标表">
+                <thead><tr><th>指标</th><th>值</th><th>说明</th></tr></thead>
+                <tbody id="b-tbody"></tbody>
+              </table>
+            </div>
+            <p class="scroll-hint">表格可左右滑动 →</p>
+          </div>
+          <div class="concl" id="b-concl"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="mod" id="cmd">
+      <h1>命令生成器 · A3 / A4</h1>
+      <p class="sub">只生成 bash 命令，不在页内运行。下拉参数与根目录变化，命令和预期值同步更新。</p>
+      <div class="work">
+        <div class="params">
+          <div class="card">
+            <div class="card-head">参数</div>
+            <div class="controls">
+              <label class="ctl" for="c-root">根目录
+                <input type="text" id="c-root" value="D:/gd-exp" autocomplete="off" spellcheck="false">
+              </label>
+              <label class="ctl" for="c-exp">实验
+                <select id="c-exp">
+                  <option value="a3" selected>A3 · BioFabric 母题</option>
+                  <option value="a4">A4 · 多结局因果图</option>
+                </select>
+              </label>
+              <div id="c-a3" class="controls">
+                <label class="ctl" for="c-graph">graph
+                  <select id="c-graph">
+                    <option value="karate" selected>karate</option>
+                    <option value="davis">davis</option>
+                    <option value="football">football</option>
+                  </select>
+                </label>
+                <label class="ctl" for="c-order">order
+                  <select id="c-order">
+                    <option value="degree" selected>degree</option>
+                    <option value="moran">moran</option>
+                  </select>
+                </label>
+                <label class="ctl" for="c-min">min_size
+                  <select id="c-min">
+                    <option value="3" selected>3</option>
+                    <option value="4">4</option>
+                    <option value="5">5</option>
+                  </select>
+                </label>
+              </div>
+              <div id="c-a4" class="controls" hidden>
+                <label class="ctl" for="c-data">data
+                  <select id="c-data">
+                    <option value="synthetic" selected>synthetic</option>
+                    <option value="clhls">clhls</option>
+                    <option value="ukb">ukb</option>
+                  </select>
+                </label>
+                <label class="ctl" for="c-nvar">nvar
+                  <select id="c-nvar">
+                    <option value="7" selected>7</option>
+                    <option value="20">20</option>
+                    <option value="40">40</option>
+                  </select>
+                </label>
+                <label class="ctl" for="c-discover">discover
+                  <select id="c-discover">
+                    <option value="corr" selected>corr</option>
+                    <option value="daggnn">daggnn</option>
+                    <option value="hcm">hcm</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+            <p class="note">根目录默认 D:/gd-exp，可改成你的实验目录；命令用反斜杠续行。</p>
+          </div>
+        </div>
+
+        <div class="results">
+          <div class="card">
+            <div class="card-head"><span>bash 命令</span><button class="btn" id="c-copy" type="button">复制</button></div>
+            <pre class="cmd" id="c-cmd"></pre>
+            <p class="warn-text" id="c-warn" hidden></p>
+          </div>
+          <div class="card">
+            <div class="card-head"><span>论文预期值</span><span>仅作对照</span></div>
+            <div class="table-wrap">
+              <table aria-label="命令预期值表">
+                <thead><tr><th>项目</th><th>预期</th></tr></thead>
+                <tbody id="c-expect"></tbody>
+              </table>
+            </div>
+            <p class="scroll-hint">表格可左右滑动 →</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span>A 档实验台 · 全部计算在本页完成，无网络请求。</span>
+      <span id="err-count">错误 0</span>
+    </footer>
+  </main>
+</div>
+
+<script>
+/* ===== 纯算法核心（无 DOM） ===== */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+let errorCount = 0;
+function addError() {
+  errorCount++;
+  const el = document.getElementById('err-count');
+  if (el) { el.textContent = '错误 ' + errorCount; el.classList.add('nonzero'); }
+}
+function fmt(v, d) {
+  if (typeof v !== 'number' || !isFinite(v)) { addError(); return '—'; }
+  let s = v.toFixed(d == null ? 2 : d);
+  if (s === '-0.00' || s === '-0.0' || s === '-0.000') s = s.slice(1);
+  return s;
+}
+function key2(a, b) { return a < b ? a + ',' + b : b + ',' + a; }
+
+function buildGraph(type, requestN, seed) {
+  type = type === 'cluster' ? 'two' : type;
+  let n = Math.round(requestN);
+  if (!isFinite(n)) n = 36;
+  n = clamp(n, 4, 300);
+  const rnd = mulberry32((seed | 0) * 2654435761 + n * 97 + type.length * 13 + 2025);
+  let edges = [];
+  const add = (u, v) => { if (u !== v) edges.push([Math.min(u, v), Math.max(u, v)]); };
+  let gridK = 0;
+
+  if (type === 'ring') {
+    for (let i = 0; i < n; i++) add(i, (i + 1) % n);
+  } else if (type === 'grid') {
+    gridK = Math.max(2, Math.round(Math.sqrt(n)));
+    n = gridK * gridK;
+    for (let i = 0; i < gridK; i++) {
+      for (let j = 0; j < gridK; j++) {
+        const u = i * gridK + j;
+        if (j < gridK - 1) add(u, u + 1);
+        if (i < gridK - 1) add(u, u + gridK);
+      }
+    }
+  } else if (type === 'complete') {
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) add(i, j);
+  } else if (type === 'ba') {
+    const m0 = Math.min(3, n);
+    for (let i = 0; i < m0; i++) for (let j = i + 1; j < m0; j++) add(i, j);
+    const deg = new Array(n).fill(0);
+    for (const [a, b] of edges) { deg[a]++; deg[b]++; }
+    for (let v = m0; v < n; v++) {
+      const chosen = new Set();
+      const want = Math.min(2, v);
+      let guard = 0;
+      while (chosen.size < want && guard++ < 300) {
+        let total = 0;
+        for (let i = 0; i < v; i++) total += deg[i] + 1;
+        let r = rnd() * total, pick = v - 1;
+        for (let i = 0; i < v; i++) {
+          r -= deg[i] + 1;
+          if (r <= 0) { pick = i; break; }
+        }
+        chosen.add(pick);
+      }
+      for (const u of chosen) { add(u, v); deg[u]++; deg[v]++; }
+    }
+  } else if (type === 'ws') {
+    let k = Math.min(4, n - (n % 2 === 0 ? 2 : 1));
+    if (k < 2) k = 2;
+    const half = k / 2;
+    for (let i = 0; i < n; i++) for (let d = 1; d <= half; d++) add(i, (i + d) % n);
+    const snap = edges.slice();
+    for (let i = 0; i < snap.length; i++) {
+      const [a, b] = snap[i];
+      if (rnd() >= 0.1) continue;
+      for (let tries = 0; tries < 40; tries++) {
+        const c = Math.floor(rnd() * n);
+        if (c === a || c === b) continue;
+        const has = edges.some(([x, y]) => (x === a && y === c) || (x === c && y === a));
+        if (!has) { edges[i] = [Math.min(a, c), Math.max(a, c)]; break; }
+      }
+    }
+  } else if (type === 'two') {
+    const h = Math.floor(n / 2);
+    for (let i = 0; i < h; i++) add(i, (i + 1) % h);
+    for (let i = h; i < n; i++) add(i, i + 1 < n ? i + 1 : h);
+    for (let i = 0; i < h; i++) for (let j = i + 1; j < h; j++) if (rnd() < 0.15) add(i, j);
+    for (let i = h; i < n; i++) for (let j = i + 1; j < n; j++) if (rnd() < 0.15) add(i, j);
+    add(h - 1, h);
+  }
+
+  const seen = new Set(), out = [];
+  for (const [a, b] of edges) {
+    if (a === b) continue;
+    const k = a * 1000 + b;
+    if (seen.has(k)) continue;
+    seen.add(k); out.push([a, b]);
+  }
+  return { n: n, edges: out, gridK: gridK };
+}
+
+function adjacency(n, edges) {
+  const adj = Array.from({ length: n }, () => []);
+  for (const [a, b] of edges) { adj[a].push(b); adj[b].push(a); }
+  return adj;
+}
+function normalize2(pos) {
+  const n = pos.length;
+  if (!n) return [];
+  let cx = 0, cy = 0;
+  for (const p of pos) { cx += p[0]; cy += p[1]; }
+  cx /= n; cy /= n;
+  let s = 0;
+  for (const p of pos) { const dx = p[0] - cx, dy = p[1] - cy; s += dx * dx + dy * dy; }
+  s = Math.sqrt(s / n);
+  if (!isFinite(s) || s < 1e-12) s = 1;
+  return pos.map(p => [(p[0] - cx) / s, (p[1] - cy) / s]);
+}
+
+function layoutCircle(n) {
+  return Array.from({ length: n }, (_, i) => {
+    const a = 2 * Math.PI * i / n;
+    return [Math.cos(a), Math.sin(a)];
+  });
+}
+
+function layoutFR(n, edges, seed, iterations) {
+  const iters = Math.round(clamp(iterations, 1, 2000));
+  const rnd = mulberry32((seed | 0) * 7919 + 1307 + n);
+  const pos = Array.from({ length: n }, () => [rnd() * 2 - 1, rnd() * 2 - 1]);
+  const adj = adjacency(n, edges);
+  const k = Math.sqrt(1 / n), k2 = k * k;
+  for (let it = 0; it < iters; it++) {
+    const t = 0.1 * (1 - it / iters);
+    const disp = Array.from({ length: n }, () => [0, 0]);
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        let dx = pos[i][0] - pos[j][0], dy = pos[i][1] - pos[j][1];
+        let d2 = dx * dx + dy * dy;
+        if (d2 < 1e-12) { dx = (rnd() - 0.5) * 1e-3; dy = (rnd() - 0.5) * 1e-3; d2 = dx * dx + dy * dy; }
+        const d = Math.sqrt(d2), f = k2 / d;
+        disp[i][0] += dx / d * f; disp[i][1] += dy / d * f;
+        disp[j][0] -= dx / d * f; disp[j][1] -= dy / d * f;
+      }
+    }
+    for (const [a, b] of edges) {
+      let dx = pos[a][0] - pos[b][0], dy = pos[a][1] - pos[b][1];
+      let d2 = dx * dx + dy * dy;
+      if (d2 < 1e-12) { dx = (rnd() - 0.5) * 1e-3; dy = (rnd() - 0.5) * 1e-3; d2 = dx * dx + dy * dy; }
+      const d = Math.sqrt(d2), f = d * d / k;
+      disp[a][0] -= dx / d * f; disp[a][1] -= dy / d * f;
+      disp[b][0] += dx / d * f; disp[b][1] += dy / d * f;
+    }
+    for (let i = 0; i < n; i++) {
+      const len = Math.hypot(disp[i][0], disp[i][1]) || 1;
+      const lim = Math.min(len, t);
+      pos[i][0] += disp[i][0] / len * lim;
+      pos[i][1] += disp[i][1] / len * lim;
+    }
+  }
+  return normalize2(pos);
+}
+
+function layoutSpectral(n, edges, seed) {
+  const adj = adjacency(n, edges);
+  const deg = adj.map(a => a.length);
+  let dmax = 1;
+  for (const d of deg) dmax = Math.max(dmax, d);
+  const c = 2 * dmax + 1;
+  const mv = v => {
+    const out = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      let s = (c - deg[i]) * v[i];
+      for (const j of adj[i]) s += v[j];
+      out[i] = s;
+    }
+    return out;
+  };
+  const orth = (v, vs) => {
+    v = Float64Array.from(v);
+    let mean = 0;
+    for (let i = 0; i < n; i++) mean += v[i];
+    mean /= n;
+    for (let i = 0; i < n; i++) v[i] -= mean;
+    for (const u of vs) {
+      let dot = 0;
+      for (let i = 0; i < n; i++) dot += v[i] * u[i];
+      for (let i = 0; i < n; i++) v[i] -= dot * u[i];
+    }
+    let nn = 0;
+    for (let i = 0; i < n; i++) nn += v[i] * v[i];
+    nn = Math.sqrt(nn);
+    if (!isFinite(nn) || nn < 1e-9) return null;
+    for (let i = 0; i < n; i++) v[i] /= nn;
+    return v;
+  };
+  const rnd = mulberry32((seed | 0) * 101 + 3);
+  const run = (vs) => {
+    let v = orth(Float64Array.from({ length: n }, () => rnd() * 2 - 1), vs);
+    if (!v) return null;
+    for (let it = 0; it < 400; it++) {
+      const z = orth(mv(v), vs);
+      if (!z) break;
+      v = z;
+    }
+    return v;
+  };
+  const v1 = run([]);
+  const v2 = v1 ? run([v1]) : null;
+  if (!v1 || !v2) return layoutCircle(n);
+  return normalize2(Array.from({ length: n }, (_, i) => [v1[i], v2[i]]));
+}
+
+function crossings(n, edges, pos) {
+  const m = edges.length;
+  if (m > 900) return null;
+  let cnt = 0;
+  const orient = (a, b, c) =>
+    Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  for (let i = 0; i < m; i++) {
+    const [a, b] = edges[i], p1 = pos[a], p2 = pos[b];
+    for (let j = i + 1; j < m; j++) {
+      const [c, d] = edges[j];
+      if (a === c || a === d || b === c || b === d) continue;
+      const p3 = pos[c], p4 = pos[d];
+      const o1 = orient(p1, p2, p3), o2 = orient(p1, p2, p4);
+      const o3 = orient(p3, p4, p1), o4 = orient(p3, p4, p2);
+      if (o1 * o2 < 0 && o3 * o4 < 0) cnt++;
+    }
+  }
+  return cnt;
+}
+
+function edgeCV(edges, pos) {
+  const m = edges.length;
+  if (!m) return 0;
+  let s = 0, s2 = 0;
+  for (const [a, b] of edges) {
+    const dx = pos[a][0] - pos[b][0], dy = pos[a][1] - pos[b][1];
+    const d = Math.hypot(dx, dy);
+    s += d; s2 += d * d;
+  }
+  const mean = s / m;
+  if (!isFinite(mean) || mean < 1e-12) return 0;
+  const v = Math.max(0, s2 / m - mean * mean);
+  const cv = Math.sqrt(v) / mean;
+  return isFinite(cv) ? cv : 0;
+}
+
+function minAngleDeg(n, adj, pos) {
+  let best = 7;
+  let seen = false;
+  for (let i = 0; i < n; i++) {
+    const nb = adj[i];
+    if (nb.length < 2) continue;
+    seen = true;
+    const angs = nb.map(j => Math.atan2(pos[j][1] - pos[i][1], pos[j][0] - pos[i][0])).sort((a, b) => a - b);
+    for (let k = 0; k < angs.length; k++) {
+      let diff = angs[(k + 1) % angs.length] - angs[k];
+      if (diff < 0) diff += 2 * Math.PI;
+      if (diff < best) best = diff;
+    }
+  }
+  if (!seen) return null;
+  return best * 180 / Math.PI;
+}
+
+function graphStats(n, edges, pos) {
+  if (!n) return { n: 0, m: 0, avg: 0, clustering: 0, compCount: 0, diameter: 0, planarBound: 0, overPlanar: false, cross: 0, cv: 0, minAngle: null };
+  const m = edges.length;
+  const adj = adjacency(n, edges);
+  const avg = 2 * m / n;
+
+  const adjSet = adj.map(a => new Set(a));
+  let csum = 0;
+  for (let i = 0; i < n; i++) {
+    const nb = adj[i], d = nb.length;
+    if (d < 2) continue;
+    let tri = 0;
+    for (let a = 0; a < d; a++) for (let b = a + 1; b < d; b++) if (adjSet[nb[a]].has(nb[b])) tri++;
+    csum += 2 * tri / (d * (d - 1));
+  }
+  const clustering = n ? csum / n : 0;
+
+  const comp = new Int32Array(n).fill(-1);
+  let compCount = 0;
+  const compSize = [];
+  for (let s = 0; s < n; s++) {
+    if (comp[s] !== -1) continue;
+    let size = 0;
+    const q = [s]; comp[s] = compCount;
+    for (let h = 0; h < q.length; h++) {
+      const u = q[h];
+      size++;
+      for (const v of adj[u]) if (comp[v] === -1) { comp[v] = compCount; q.push(v); }
+    }
+    compSize.push(size); compCount++;
+  }
+
+  let diameter = 0;
+  for (let s = 0; s < n; s++) {
+    const dist = new Int32Array(n).fill(-1);
+    dist[s] = 0;
+    const q = [s];
+    for (let h = 0; h < q.length; h++) {
+      const u = q[h];
+      for (const v of adj[u]) if (dist[v] === -1) { dist[v] = dist[u] + 1; q.push(v); }
+    }
+    for (let i = 0; i < n; i++) if (dist[i] > diameter) diameter = dist[i];
+  }
+
+  return {
+    n: n, m: m, avg: avg, clustering: clustering,
+    compCount: compCount, diameter: diameter,
+    planarBound: 3 * n - 6,
+    overPlanar: m > 3 * n - 6,
+    cross: crossings(n, edges, pos),
+    cv: edgeCV(edges, pos),
+    minAngle: minAngleDeg(n, adj, pos)
+  };
+}
+
+/* ===== A2: 3D 布局与视点 ===== */
+function layout3D(n, edges, seed, iterations) {
+  const iters = Math.round(clamp(iterations, 20, 800));
+  const rnd = mulberry32((seed | 0) * 104729 + 7);
+  const pos = Array.from({ length: n }, () => [rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1]);
+  const k = Math.cbrt(1 / n), k2 = k * k;
+  for (let it = 0; it < iters; it++) {
+    const t = 0.15 * (1 - it / iters);
+    const disp = Array.from({ length: n }, () => [0, 0, 0]);
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        let dx = pos[i][0] - pos[j][0], dy = pos[i][1] - pos[j][1], dz = pos[i][2] - pos[j][2];
+        let d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < 1e-12) { dx = (rnd() - 0.5) * 1e-3; dy = (rnd() - 0.5) * 1e-3; dz = (rnd() - 0.5) * 1e-3; d2 = dx * dx + dy * dy + dz * dz; }
+        const d = Math.sqrt(d2), f = k2 / d;
+        disp[i][0] += dx / d * f; disp[i][1] += dy / d * f; disp[i][2] += dz / d * f;
+        disp[j][0] -= dx / d * f; disp[j][1] -= dy / d * f; disp[j][2] -= dz / d * f;
+      }
+    }
+    for (const [a, b] of edges) {
+      let dx = pos[a][0] - pos[b][0], dy = pos[a][1] - pos[b][1], dz = pos[a][2] - pos[b][2];
+      let d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < 1e-12) { dx = (rnd() - 0.5) * 1e-3; dy = (rnd() - 0.5) * 1e-3; dz = (rnd() - 0.5) * 1e-3; d2 = dx * dx + dy * dy + dz * dz; }
+      const d = Math.sqrt(d2), f = d * d / k;
+      disp[a][0] -= dx / d * f; disp[a][1] -= dy / d * f; disp[a][2] -= dz / d * f;
+      disp[b][0] += dx / d * f; disp[b][1] += dy / d * f; disp[b][2] += dz / d * f;
+    }
+    for (let i = 0; i < n; i++) {
+      const len = Math.hypot(disp[i][0], disp[i][1], disp[i][2]) || 1;
+      const lim = Math.min(len, t);
+      pos[i][0] += disp[i][0] / len * lim;
+      pos[i][1] += disp[i][1] / len * lim;
+      pos[i][2] += disp[i][2] / len * lim;
+    }
+  }
+  let cx = 0, cy = 0, cz = 0;
+  for (const p of pos) { cx += p[0]; cy += p[1]; cz += p[2]; }
+  cx /= n; cy /= n; cz /= n;
+  return pos.map(p => [p[0] - cx, p[1] - cy, p[2] - cz]);
+}
+
+function layoutCube(n) {
+  const k = Math.ceil(Math.cbrt(n));
+  const pts = [];
+  for (let i = 0; i < k && pts.length < n; i++)
+    for (let j = 0; j < k && pts.length < n; j++)
+      for (let l = 0; l < k && pts.length < n; l++)
+        pts.push([i - (k - 1) / 2, j - (k - 1) / 2, l - (k - 1) / 2]);
+  return pts;
+}
+
+function fibonacciDirs(V) {
+  const out = [];
+  const ga = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < V; i++) {
+    const y = 1 - 2 * (i + 0.5) / V;
+    const r = Math.sqrt(Math.max(0, 1 - y * y));
+    const th = ga * i;
+    out.push([Math.cos(th) * r, y, Math.sin(th) * r]);
+  }
+  return out;
+}
+function shuffledIndices(count, seed) {
+  const a = Array.from({ length: count }, (_, i) => i);
+  const r = mulberry32(seed);
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+function projectPoints(pos, d) {
+  let e1 = Math.abs(d[1]) > 0.999 ? [1, 0, 0] : [-d[2], 0, d[0]];
+  const l = Math.hypot(e1[0], e1[1], e1[2]) || 1;
+  e1 = [e1[0] / l, e1[1] / l, e1[2] / l];
+  const e2 = [
+    d[1] * e1[2] - d[2] * e1[1],
+    d[2] * e1[0] - d[0] * e1[2],
+    d[0] * e1[1] - d[1] * e1[0]
+  ];
+  return pos.map(p => [
+    p[0] * e1[0] + p[1] * e1[1] + p[2] * e1[2],
+    p[0] * e2[0] + p[1] * e2[1] + p[2] * e2[2]
+  ]);
+}
+
+function viewpointMetrics(pos, edges, dirs) {
+  const n = pos.length;
+  const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+  for (const p of pos) for (let k = 0; k < 3; k++) {
+    if (p[k] < mn[k]) mn[k] = p[k];
+    if (p[k] > mx[k]) mx[k] = p[k];
+  }
+  let diag = Math.hypot(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]);
+  if (!isFinite(diag) || diag < 1e-9) diag = 1;
+  const thr2 = Math.pow(0.06 * diag, 2);
+  const list = [];
+  for (const d of dirs) {
+    const P = projectPoints(pos, d);
+    let pairs = 0;
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const dx = P[i][0] - P[j][0], dy = P[i][1] - P[j][1];
+        if (dx * dx + dy * dy < thr2) pairs++;
+      }
+    }
+    let s = 0, s2 = 0;
+    for (const [a, b] of edges) {
+      const dx = P[a][0] - P[b][0], dy = P[a][1] - P[b][1];
+      const dd = Math.hypot(dx, dy);
+      s += dd; s2 += dd * dd;
+    }
+    const mean = s / (edges.length || 1);
+    let cv = 0;
+    if (isFinite(mean) && mean > 1e-12) {
+      const v = Math.max(0, s2 / (edges.length || 1) - mean * mean);
+      cv = Math.sqrt(v) / mean;
+      if (!isFinite(cv)) cv = 0;
+    }
+    list.push({ d: d, pairs: pairs, cv: cv });
+  }
+  return { list: list, diag: diag };
+}
+
+function scoreViewpoints(list, wO, wE) {
+  const N = list.length;
+  if (!N) return { meanPairs: 0, sdPairs: 0, meanCv: 0, sdCv: 0 };
+  let mp = 0, mc = 0;
+  for (const r of list) { mp += r.pairs; mc += r.cv; }
+  mp /= N; mc /= N;
+  let sp = 0, sc = 0;
+  for (const r of list) { sp += (r.pairs - mp) ** 2; sc += (r.cv - mc) ** 2; }
+  sp = Math.sqrt(sp / N) || 1;
+  sc = Math.sqrt(sc / N) || 1;
+  const W = (wO + wE) || 1;
+  for (const r of list) {
+    const zp = (r.pairs - mp) / sp;
+    const zc = (r.cv - mc) / sc;
+    r.score = -(wO / W * zp + wE / W * zc);
+  }
+  return { meanPairs: mp, sdPairs: sp, meanCv: mc, sdCv: sc };
+}
+
+
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const EXP_IDS = ['overview', 'a0', 'a2', 'b3', 'cmd'];
+  const GRAPH_VALUES = ['ring', 'grid', 'complete', 'ba', 'ws', 'two'];
+  const LAYOUT_VALUES = ['circular', 'spring', 'spectral'];
+  const DEFAULT_ROOT = 'D:/gd-exp';
+  const MAX_FILE_NODES = 300;
+
+  const a0 = {
+    type: $('g-type'), fileOption: $('g-type-file'),
+    n: $('g-n'), nOut: $('g-n-out'),
+    layout: $('g-layout'), iter: $('g-iter'), iterOut: $('g-iter-out'),
+    seed: $('g-seed'), note: $('g-note'), svg: $('g-svg'),
+    figNote: $('g-fig-note'), tbody: $('g-tbody'), concl: $('g-concl')
+  };
+  const dropzone = $('dropzone'), fileInput = $('file-input'), fileInfo = $('file-info'), fileClear = $('file-clear');
+
+  const a2 = {
+    n: $('v-n'), nOut: $('v-n-out'),
+    layout: $('v-layout'), views: $('v-views'), viewsOut: $('v-views-out'),
+    wo: $('v-wo'), woOut: $('v-wo-out'),
+    we: $('v-we'), weOut: $('v-we-out'),
+    best: $('v-best'), worst: $('v-worst'),
+    tbody: $('v-tbody'), concl: $('v-concl'), sens: $('v-sens'), note: $('v-note')
+  };
+
+  const b3 = {
+    type: $('b-type'), n: $('b-n'), nOut: $('b-n-out'),
+    seed: $('b-seed'), lam: $('b-lam'), lamOut: $('b-lam-out'),
+    svg: $('b-svg'), figNote: $('b-fig-note'), tbody: $('b-tbody'), concl: $('b-concl')
+  };
+
+  const c = {
+    exp: $('c-exp'), a3: $('c-a3'), a4: $('c-a4'),
+    root: $('c-root'),
+    graph: $('c-graph'), order: $('c-order'), min: $('c-min'),
+    data: $('c-data'), nvar: $('c-nvar'), discover: $('c-discover'),
+    cmd: $('c-cmd'), copy: $('c-copy'), expect: $('c-expect'), warn: $('c-warn')
+  };
+
+  const urlNote = $('url-note'), linkNote = $('link-note'), copyLinkBtn = $('copy-link');
+  const POOL_N = 3000;
+  const a2Pool = fibonacciDirs(POOL_N);
+  const a2Order = shuffledIndices(POOL_N, 2026);
+  const a2Dirs = a2Order.map(i => a2Pool[i]);
+
+  let imported = null;
+  let currentExp = 'a0';
+  let issues = [];
+  const a2State = { ready: false, cache: {} };
+  const b3State = { cache: {} };
+
+  const graphNames = {
+    ring: '环', grid: '网格', complete: '完全图', ba: '无标度（BA）',
+    ws: '小世界（WS）', two: '双簇 + 桥', file: '本地边表'
+  };
+  const layoutNames = { circular: '圆形', spring: '力导向 FR', spectral: '谱（Fiedler，近似）' };
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+
+  function issue(msg) { issues.push(msg); }
+
+  function showIssues() {
+    if (!issues.length) {
+      urlNote.hidden = true;
+      urlNote.textContent = '';
+      return;
+    }
+    urlNote.innerHTML = '<b>URL 参数提示：</b><br>' + issues.map(esc).join('<br>');
+    urlNote.hidden = false;
+  }
+  function dismissIssues() {
+    issues = [];
+    urlNote.hidden = true;
+    urlNote.textContent = '';
+  }
+
+  function intParam(raw, def, min, max, key, label) {
+    if (raw === null) return def;
+    if (!/^[+-]?\d+$/.test(raw)) {
+      issue(key + '=' + raw + ' 不是整数，已回退 ' + def + '。');
+      return def;
+    }
+    const v = parseInt(raw, 10);
+    if (!isFinite(v) || v < min || v > max) {
+      issue(key + '=' + raw + ' 超出' + label + '范围（' + min + '–' + max + '），已回退 ' + def + '。');
+      return def;
+    }
+    return v;
+  }
+
+  function floatParam(raw, def, min, max, key, label) {
+    if (raw === null) return def;
+    if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(raw)) {
+      issue(key + '=' + raw + ' 不是数字，已回退 ' + def + '。');
+      return def;
+    }
+    const v = Number(raw);
+    if (!isFinite(v) || v < min || v > max) {
+      issue(key + '=' + raw + ' 超出' + label + '范围（' + min + '–' + max + '），已回退 ' + def + '。');
+      return def;
+    }
+    return v;
+  }
+
+  function pickParam(raw, allowed, def, key) {
+    if (raw === null) return def;
+    if (!allowed.includes(raw)) {
+      issue(key + '=' + raw + ' 不是有效值，已回退 ' + def + '。');
+      return def;
+    }
+    return raw;
+  }
+
+  function readState() {
+    issues = [];
+    const q = new URLSearchParams(location.search);
+    const hash = location.hash.replace(/^#/, '');
+    let expRaw = q.get('exp');
+    let exp;
+    if (expRaw === null) {
+      exp = EXP_IDS.includes(hash) ? hash : 'a0';
+    } else if (!EXP_IDS.includes(expRaw)) {
+      issue('exp=' + expRaw + ' 不是有效模块，已回退 a0。');
+      exp = 'a0';
+    } else {
+      exp = expRaw;
+    }
+
+    let graph = q.get('graph');
+    if (graph === null) {
+      graph = 'two';
+    } else if (graph === 'cluster') {
+      graph = 'two';
+    } else if (graph === 'file') {
+      issue('graph=file 需要重新拖入本地边表，已回退 two。');
+      graph = 'two';
+    } else if (!GRAPH_VALUES.includes(graph)) {
+      issue('graph=' + graph + ' 不是有效图类型，已回退 two。');
+      graph = 'two';
+    }
+
+    let layout = q.get('layout');
+    if (layout === null) {
+      layout = 'spring';
+    } else if (layout === 'circle') {
+      layout = 'circular';
+    } else if (layout === 'fr') {
+      layout = 'spring';
+    } else if (!LAYOUT_VALUES.includes(layout)) {
+      issue('layout=' + layout + ' 不是有效布局，已回退 spring。');
+      layout = 'spring';
+    }
+
+    const nDef = exp === 'a2' ? 50 : 36;
+    const nMin = exp === 'a2' ? 10 : 4;
+    const nMax = exp === 'a2' ? 150 : 300;
+    const n = intParam(q.get('n'), nDef, nMin, nMax, 'n', exp === 'a2' ? ' A2 ' : ' A0/B3 ');
+    const iter = intParam(q.get('iter'), 300, 20, 600, 'iter', ' 20–600 ');
+    const seed = intParam(q.get('seed'), 1, -1000000000, 1000000000, 'seed', ' 整数 ');
+    const views = intParam(q.get('views'), 1200, 200, 3000, 'views', ' 200–3000 ');
+    const wo = floatParam(q.get('wo'), 0.5, 0, 1, 'wo', ' 0–1 ');
+    const we = floatParam(q.get('we'), 0.5, 0, 1, 'we', ' 0–1 ');
+    const lam = floatParam(q.get('lam'), 0.2, 0, 0.9, 'lam', ' 0–0.9 ');
+    const vlayout = pickParam(q.get('vlayout'), ['fr', 'cube'], 'fr', 'vlayout');
+    const rootRaw = q.get('root');
+    const root = (rootRaw === null || rootRaw.trim() === '') ? DEFAULT_ROOT : rootRaw;
+
+    const cexp = pickParam(q.get('cmd'), ['a3', 'a4'], 'a3', 'cmd');
+    const cgraph = pickParam(q.get('cgraph'), ['karate', 'davis', 'football'], 'karate', 'cgraph');
+    const corder = pickParam(q.get('corder'), ['degree', 'moran'], 'degree', 'corder');
+    const cmin = pickParam(q.get('cmin'), ['3', '4', '5'], '3', 'cmin');
+    const cdata = pickParam(q.get('cdata'), ['synthetic', 'clhls', 'ukb'], 'synthetic', 'cdata');
+    const cnvar = pickParam(q.get('cnvar'), ['7', '20', '40'], '7', 'cnvar');
+    const cdiscover = pickParam(q.get('cdiscover'), ['corr', 'daggnn', 'hcm'], 'corr', 'cdiscover');
+
+    if (q.get('file') === '1') {
+      issue('链接包含本地边表标记；文件内容不在链接中，已回退默认图。');
+    }
+
+    return {
+      exp, graph, layout, n, iter, seed, views, wo, we, lam, vlayout,
+      root, cexp, cgraph, corder, cmin, cdata, cnvar, cdiscover
+    };
+  }
+
+  function applyState(s) {
+    currentExp = s.exp;
+    a0.type.value = s.graph;
+    a0.n.value = String(s.n);
+    a0.iter.value = String(s.iter);
+    a0.layout.value = s.layout;
+    a0.seed.value = String(s.seed);
+    a0.n.disabled = false;
+
+    a2.n.value = String(s.exp === 'a2' ? s.n : (s.n >= 10 && s.n <= 150 ? s.n : 50));
+    a2.layout.value = s.vlayout;
+    a2.views.value = String(s.views);
+    a2.wo.value = String(s.wo);
+    a2.we.value = String(s.we);
+
+    b3.type.value = s.graph;
+    b3.n.value = String(s.n);
+    b3.seed.value = String(s.seed);
+    b3.lam.value = String(s.lam);
+
+    c.exp.value = s.cexp;
+    c.root.value = s.root;
+    c.graph.value = s.cgraph;
+    c.order.value = s.corder;
+    c.min.value = s.cmin;
+    c.data.value = s.cdata;
+    c.nvar.value = s.cnvar;
+    c.discover.value = s.cdiscover;
+
+    activate(s.exp);
+    showIssues();
+  }
+
+  function activate(exp) {
+    currentExp = exp;
+    document.querySelectorAll('.mod').forEach(m => m.classList.toggle('on', m.id === exp));
+    document.querySelectorAll('.side nav a').forEach(a => a.classList.toggle('on', a.getAttribute('data-exp') === exp));
+    if (exp === 'a0') renderA0();
+    else if (exp === 'a2') renderA2();
+    else if (exp === 'b3') renderB3();
+    else if (exp === 'cmd') renderCmd();
+  }
+
+  function stateGraph() { return currentExp === 'b3' ? b3.type.value : a0.type.value; }
+  function stateN() {
+    if (currentExp === 'a2') return a2.n.value;
+    if (currentExp === 'b3') return b3.n.value;
+    return a0.n.value;
+  }
+  function stateSeed() { return currentExp === 'b3' ? b3.seed.value : a0.seed.value; }
+
+  function syncURL() {
+    if (!currentExp) return;
+    const q = new URLSearchParams();
+    q.set('exp', currentExp);
+    const g = stateGraph();
+    if (g === 'file') q.set('file', '1');
+    else q.set('graph', g);
+    q.set('n', stateN());
+    q.set('iter', a0.iter.value);
+    q.set('layout', a0.layout.value);
+    q.set('seed', stateSeed());
+    q.set('views', a2.views.value);
+    q.set('vlayout', a2.layout.value);
+    q.set('wo', a2.wo.value);
+    q.set('we', a2.we.value);
+    q.set('lam', b3.lam.value);
+    q.set('root', c.root.value.trim() || DEFAULT_ROOT);
+    q.set('cmd', c.exp.value);
+    q.set('cgraph', c.graph.value);
+    q.set('corder', c.order.value);
+    q.set('cmin', c.min.value);
+    q.set('cdata', c.data.value);
+    q.set('cnvar', c.nvar.value);
+    q.set('cdiscover', c.discover.value);
+    const u = new URL(location.href);
+    u.search = q.toString();
+    u.hash = '';
+    try {
+      history.replaceState(null, '', u.toString());
+    } catch (e) {
+      try { history.replaceState(null, '', '?' + q.toString()); } catch (e2) { /* file:// 个别环境禁用改地址 */ }
+    }
+    return u.toString();
+  }
+
+  function afterChange() {
+    urlNote.hidden = true;
+    syncURL();
+  }
+
+  function renderA0() {
+    const type = a0.type.value;
+    const reqN = Number(a0.n.value);
+    const layout = a0.layout.value;
+    const iters = Number(a0.iter.value);
+    let seed = Math.trunc(Number(a0.seed.value));
+    if (!isFinite(seed)) seed = 1;
+    a0.seed.value = seed;
+    a0.iterOut.textContent = Math.round(iters);
+    a0.n.disabled = type === 'file';
+
+    let g;
+    if (type === 'file') {
+      if (!imported) {
+        a0.svg.innerHTML = '';
+        a0.figNote.textContent = '请先拖入或点击选择一个边表文件。';
+        a0.note.textContent = '本地边表：等待文件。';
+        a0.tbody.innerHTML = '';
+        a0.concl.innerHTML = '<span class="tag warn">等待文件</span><span> 拖入 .txt / .csv / .edges / .mtx 后显示统计。</span>';
+        return;
+      }
+      g = { n: imported.n, edges: imported.edges, gridK: 0 };
+      a0.nOut.textContent = String(imported.n);
+      a0.note.textContent = '本地边表 ' + imported.name + '：n = ' + imported.n +
+        '，m = ' + imported.edges.length + '；文件仅在本机浏览器处理。';
+    } else {
+      a0.nOut.textContent = Math.round(reqN);
+      g = buildGraph(type, reqN, seed);
+      a0.note.textContent = g.gridK
+        ? '网格取 k = round(√n) = ' + g.gridK + '，实际 n = ' + g.n + '（' + g.gridK + '×' + g.gridK + '）'
+        : '图类型：' + graphNames[type] + '；所有指标按当前布局实时计算。';
+    }
+
+    const pos = layout === 'circular' ? layoutCircle(g.n)
+      : layout === 'spring' ? layoutFR(g.n, g.edges, seed, iters)
+        : layoutSpectral(g.n, g.edges, seed);
+    const st = graphStats(g.n, g.edges, pos);
+
+    a0.svg.innerHTML = graphSVG(g, pos);
+    if (type === 'file') {
+      a0.figNote.textContent = '本地文件：' + imported.name + '；节点 ' + g.n + ' 个，边 ' +
+        g.edges.length + ' 条；连通：' + (imported.connected ? '是（1 个分量）' : '否（' + imported.components + ' 个分量）') + '。';
+    } else {
+      const capped = g.edges.length > 4000;
+      a0.figNote.textContent = capped
+        ? 'm = ' + g.edges.length + '，SVG 预览只画前 4000 条边；统计与交叉数按全量边计算。'
+        : '节点 ' + g.n + ' 个，边 ' + g.edges.length + ' 条；自动缩放居中。';
+    }
+
+    const crossText = st.cross === null ? '边太多，跳过' : String(st.cross);
+    const rows = [
+      ['顶点数 n', String(st.n), '当前实际规模'],
+      ['边数 m', String(st.m), '去重后的无向边'],
+      ['平均度', fmt(st.avg, 3), '2m / n'],
+      ['聚类系数', fmt(st.clustering, 3), '局部三角闭合率的全图平均'],
+      ['连通分量', String(st.compCount), st.compCount === 1 ? '全图连通' : '不连通，BFS 统计'],
+      ['直径', String(st.diameter), st.compCount === 1 ? 'BFS 最大跳数' : '不连通：取各分量内最大跳数'],
+      ['平面上限', String(st.planarBound), '3n − 6；' + (st.overPlanar ? 'm 已超过' : 'm 未超过')],
+      ['交叉数', crossText, st.cross === null ? 'm > 900，跳过两两边段求交' : '两两边段严格相交；共享端点不计'],
+      ['边长变异 CV', fmt(st.cv, 3), '标准差 / 均值（当前布局）'],
+      ['最小夹角', st.minAngle === null ? '无（所有顶点度 < 2）' : fmt(st.minAngle, 3) + '°', '每顶点相邻边最小夹角，取全图最小']
+    ];
+    a0.tbody.innerHTML = rows.map(r =>
+      '<tr><td>' + r[0] + '</td><td class="num">' + r[1] + '</td><td class="exp">' + r[2] + '</td></tr>'
+    ).join('');
+
+    let tag, cls, text;
+    const crossPhrase = st.cross === null
+      ? '实测交叉数：边太多，跳过（m = ' + st.m + ' > 900）'
+      : '实测交叉数 ' + crossText;
+    if (st.overPlanar) {
+      tag = '必然交叉'; cls = 'neg';
+      text = '这张图在平面上必然出现交叉（不是画法问题）。m = ' + st.m + ' > 3n − 6 = ' + st.planarBound +
+        '；' + crossPhrase + '。';
+    } else {
+      tag = '可能平面'; cls = 'pos';
+      text = '未超限 ≠ 已画平：m = ' + st.m + '，3n − 6 = ' + st.planarBound +
+        '，余量 ' + (st.planarBound - st.m) + ' 条；' + crossPhrase + '。';
+    }
+    a0.concl.innerHTML = '<span class="tag ' + cls + '">' + tag + '</span><span> ' + text + '</span>';
+  }
+
+  function graphSVG(g, pos) {
+    const W = 620, H = 430, pad = 16;
+    let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+    for (const p of pos) {
+      if (p[0] < minx) minx = p[0];
+      if (p[0] > maxx) maxx = p[0];
+      if (p[1] < miny) miny = p[1];
+      if (p[1] > maxy) maxy = p[1];
+    }
+    if (!isFinite(minx)) { minx = -1; maxx = 1; miny = -1; maxy = 1; }
+    const spanX = Math.max(maxx - minx, 1e-9), spanY = Math.max(maxy - miny, 1e-9);
+    const sc = Math.min((W - 2 * pad) / spanX, (H - 2 * pad) / spanY);
+    const ox = (W - spanX * sc) / 2 - minx * sc;
+    const oy = (H - spanY * sc) / 2 - miny * sc;
+    const X = x => x * sc + ox, Y = y => y * sc + oy;
+    const r = clamp(150 / g.n, 1.4, 4.6);
+    const shown = g.edges.length > 4000 ? g.edges.slice(0, 4000) : g.edges;
+    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="当前图布局预览">' +
+      '<rect width="' + W + '" height="' + H + '" fill="#0f1318"/>' +
+      '<g stroke="#33445a" stroke-width="1" stroke-opacity="0.6">';
+    for (const [a, b] of shown) {
+      s += '<line x1="' + X(pos[a][0]).toFixed(1) + '" y1="' + Y(pos[a][1]).toFixed(1) +
+        '" x2="' + X(pos[b][0]).toFixed(1) + '" y2="' + Y(pos[b][1]).toFixed(1) + '"/>';
+    }
+    s += '</g><g fill="#5fa8ff" stroke="#0f1318" stroke-width="0.7">';
+    for (let i = 0; i < g.n; i++) {
+      s += '<circle cx="' + X(pos[i][0]).toFixed(1) + '" cy="' + Y(pos[i][1]).toFixed(1) + '" r="' + r.toFixed(2) + '"/>';
+    }
+    return s + '</g></svg>';
+  }
+
+  function renderA2() {
+    const n = Math.round(Number(a2.n.value));
+    const layout = a2.layout.value;
+    const V = Math.round(Number(a2.views.value));
+    const wO = Number(a2.wo.value), wE = Number(a2.we.value);
+    a2.nOut.textContent = n;
+    a2.viewsOut.textContent = V;
+    a2.woOut.textContent = fmt(wO, 2);
+    a2.weOut.textContent = fmt(wE, 2);
+
+    const key = n + '|' + layout;
+    if (!a2State.cache[key]) {
+      const g = buildGraph('ba', n, 2026);
+      const pos = layout === 'fr' ? layout3D(n, g.edges, 7, 300) : layoutCube(n);
+      const M = viewpointMetrics(pos, g.edges, a2Dirs);
+      a2State.cache[key] = { g: g, pos: pos, M: M };
+    }
+    const data = a2State.cache[key];
+    const wDefault = Math.abs(wO - 0.5) < 1e-9 && Math.abs(wE - 0.5) < 1e-9;
+    let baseBest = null;
+    if (!wDefault) {
+      scoreViewpoints(data.M.list, 0.5, 0.5);
+      for (const r of data.M.list.slice(0, V)) {
+        if (!baseBest || r.score > baseBest.score) baseBest = r;
+      }
+    }
+    scoreViewpoints(data.M.list, wO, wE);
+
+    const cand = data.M.list.slice(0, V);
+    let best = cand[0], worst = cand[0];
+    for (const r of cand) {
+      if (r.score > best.score) best = r;
+      if (r.score < worst.score) worst = r;
+    }
+
+    a2.best.innerHTML = projSVG(data.pos, data.g.edges, best.d);
+    a2.worst.innerHTML = projSVG(data.pos, data.g.edges, worst.d);
+
+    const vec = r => '(' + fmt(r.d[0], 3) + ', ' + fmt(r.d[1], 3) + ', ' + fmt(r.d[2], 3) + ')';
+    a2.tbody.innerHTML =
+      '<tr><td>方向向量</td><td class="num">' + vec(best) + '</td><td class="num">' + vec(worst) + '</td></tr>' +
+      '<tr><td>重叠点对数</td><td class="num">' + best.pairs + '</td><td class="num">' + worst.pairs + '</td></tr>' +
+      '<tr><td>边长变异 CV</td><td class="num">' + fmt(best.cv, 3) + '</td><td class="num">' + fmt(worst.cv, 3) + '</td></tr>' +
+      '<tr><td>综合得分</td><td class="num">' + fmt(best.score, 3) + '</td><td class="num">' + fmt(worst.score, 3) + '</td></tr>';
+
+    const diff = worst.pairs - best.pairs;
+    const diffText = diff >= 0
+      ? '最好比最差少 ' + diff + ' 对重叠'
+      : '最好比最差多 ' + (-diff) + ' 对重叠（当前权重更偏向边长）';
+    let tag, cls;
+    if (diff >= 10) { tag = '收益明显'; cls = 'pos'; }
+    else if (diff > 0) { tag = '收益有限'; cls = 'warn'; }
+    else { tag = '权重取舍'; cls = 'warn'; }
+    const cvText = best.cv <= worst.cv
+      ? '从 ' + fmt(worst.cv, 3) + ' 降到 ' + fmt(best.cv, 3)
+      : '从 ' + fmt(worst.cv, 3) + ' 变为 ' + fmt(best.cv, 3);
+    a2.concl.innerHTML = '<span class="tag ' + cls + '">' + tag + '</span><span> ' +
+      diffText + '，边长变异' + cvText +
+      '。权重是我手调的，论文用回归定权重。</span>';
+
+    if (!wDefault && baseBest) {
+      const d0 = baseBest.d;
+      const dot = d0[0] * best.d[0] + d0[1] * best.d[1] + d0[2] * best.d[2];
+      a2.sens.textContent = dot > 0.9999
+        ? '本图对权重不敏感（最好视点未变）。'
+        : '权重改变后最好视点已变化（相对默认 0.5 / 0.5）。';
+    } else {
+      a2.sens.textContent = '拖动权重，可检验最好 / 最差视点是否改变。';
+    }
+    a2State.ready = true;
+
+    a2.note.textContent = '重叠判定：投影距离 < 场景对角线的 6%；视点池 ' + POOL_N +
+      ' 个 Fibonacci 方向，当前取前 ' + V + ' 个参与比较；权重自动归一化。';
+  }
+
+  function projSVG(pos, edges, dir) {
+    const P = projectPoints(pos, dir);
+    const W = 340, H = 250, pad = 12;
+    let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+    for (const p of P) {
+      if (p[0] < minx) minx = p[0];
+      if (p[0] > maxx) maxx = p[0];
+      if (p[1] < miny) miny = p[1];
+      if (p[1] > maxy) maxy = p[1];
+    }
+    if (!isFinite(minx)) { minx = -1; maxx = 1; miny = -1; maxy = 1; }
+    const spanX = Math.max(maxx - minx, 1e-9), spanY = Math.max(maxy - miny, 1e-9);
+    const sc = Math.min((W - 2 * pad) / spanX, (H - 2 * pad) / spanY);
+    const ox = (W - spanX * sc) / 2 - minx * sc;
+    const oy = (H - spanY * sc) / 2 - miny * sc;
+    const X = x => x * sc + ox, Y = y => y * sc + oy;
+    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="3D 图的正交投影">' +
+      '<rect width="' + W + '" height="' + H + '" fill="#0f1318"/>' +
+      '<g stroke="#33445a" stroke-width="0.8" stroke-opacity="0.6">';
+    for (const [a, b] of edges) {
+      s += '<line x1="' + X(P[a][0]).toFixed(1) + '" y1="' + Y(P[a][1]).toFixed(1) +
+        '" x2="' + X(P[b][0]).toFixed(1) + '" y2="' + Y(P[b][1]).toFixed(1) + '"/>';
+    }
+    s += '</g><g fill="#5fa8ff">';
+    for (const p of P) s += '<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="2.4"/>';
+    return s + '</g></svg>';
+  }
+
+  function renderB3() {
+    const type = b3.type.value;
+    const n = Math.round(Number(b3.n.value));
+    const seed = Math.trunc(Number(b3.seed.value)) || 1;
+    const lam = Number(b3.lam.value);
+    b3.nOut.textContent = n;
+    b3.lamOut.textContent = fmt(lam, 2);
+    b3.seed.value = seed;
+
+    const key = type + '|' + n + '|' + seed;
+    if (!b3State.cache[key]) {
+      const g = buildGraph(type, n, seed);
+      const base = layoutFR(g.n, g.edges, seed, 300);
+      b3State.cache[key] = { g: g, base: base };
+    }
+    const data = b3State.cache[key];
+    const g = data.g;
+    const circle = layoutCircle(g.n);
+    const pos = data.base.map((p, i) => [
+      (1 - lam) * p[0] + lam * circle[i][0],
+      (1 - lam) * p[1] + lam * circle[i][1]
+    ]);
+    const st = graphStats(g.n, g.edges, pos);
+    let disp = 0;
+    for (let i = 0; i < g.n; i++) {
+      disp += Math.hypot(pos[i][0] - data.base[i][0], pos[i][1] - data.base[i][1]);
+    }
+    disp = g.n ? disp / g.n : 0;
+
+    b3.svg.innerHTML = graphSVG(g, pos);
+    b3.figNote.textContent = '节点 ' + g.n + ' 个，边 ' + g.edges.length +
+      ' 条；λ = ' + fmt(lam, 2) + '，相对纯 FR 的平均位移 ' + fmt(disp, 3) + '。';
+
+    const crossText = st.cross === null ? '边太多，跳过' : String(st.cross);
+    const rows = [
+      ['锚定强度 λ', fmt(lam, 2), '0 为纯 FR；0.9 最接近参考圆'],
+      ['节点 / 边', g.n + ' / ' + g.edges.length, '当前图规模'],
+      ['平均位移', fmt(disp, 3), '相对纯 FR 的平均坐标距离'],
+      ['交叉数', crossText, st.cross === null ? 'm > 900，跳过两两边段求交' : '当前锚定布局实测'],
+      ['边长变异 CV', fmt(st.cv, 3), '标准差 / 均值'],
+      ['最小夹角', st.minAngle === null ? '无（所有顶点度 < 2）' : fmt(st.minAngle, 3) + '°', '每顶点相邻边最小夹角']
+    ];
+    b3.tbody.innerHTML = rows.map(r =>
+      '<tr><td>' + r[0] + '</td><td class="num">' + r[1] + '</td><td class="exp">' + r[2] + '</td></tr>'
+    ).join('');
+
+    let tag, cls;
+    if (lam <= 0.2) { tag = '锚定弱'; cls = 'pos'; }
+    else if (lam <= 0.6) { tag = '锚定中'; cls = 'warn'; }
+    else { tag = '锚定强'; cls = 'warn'; }
+    b3.concl.innerHTML = '<span class="tag ' + cls + '">' + tag + '</span><span> ' +
+      'λ = ' + fmt(lam, 2) + '，平均位移 ' + fmt(disp, 3) + '；' + crossPhraseShort(crossText) +
+      '。λ 越大越贴近参考圆、位置更稳，但边长均匀性可能变差。</span>';
+  }
+
+  function crossPhraseShort(crossText) {
+    return crossText === '边太多，跳过' ? '交叉数边太多，跳过' : '交叉数 ' + crossText;
+  }
+
+  function rootDir() {
+    let v = c.root.value.trim();
+    if (!v) v = DEFAULT_ROOT;
+    return v.replace(/[\\/]+$/, '');
+  }
+
+  function a3Command() {
+    const root = rootDir();
+    return 'cd ' + root + ' && \\\n' +
+      'python run_a3_biofabric.py \\\n' +
+      '  --graph ' + c.graph.value + ' \\\n' +
+      '  --order ' + c.order.value + ' \\\n' +
+      '  --min-size ' + c.min.value + ' \\\n' +
+      '  --out ' + root + '/out/a3_' + c.graph.value + '_' + c.order.value + '_' + c.min.value + '.svg';
+  }
+  function a4Command() {
+    const root = rootDir();
+    return 'cd ' + root + ' && \\\n' +
+      'python run_a4_causal.py \\\n' +
+      '  --data ' + c.data.value + ' \\\n' +
+      '  --nvar ' + c.nvar.value + ' \\\n' +
+      '  --discover ' + c.discover.value + ' \\\n' +
+      '  --out ' + root + '/out/a4_' + c.data.value + '_' + c.nvar.value + '_' + c.discover.value + '.svg';
+  }
+
+  function renderCmd() {
+    const isA3 = c.exp.value === 'a3';
+    c.a3.hidden = !isA3;
+    c.a4.hidden = isA3;
+    c.cmd.textContent = isA3 ? a3Command() : a4Command();
+
+    const expect = isA3
+      ? [['karate 出图', '5 秒内'], ['排序复杂度', 'O(n²)'], ['路径 / 带（paths / bands）', '识别不出'], ['母题为 0', '说明阈值或矩阵方向错']]
+      : [['7 变量 CLHLS', '约 6 s'], ['7 变量 UKB', '约 52 s'], ['因果发现', '2–4 min'], ['UKB 数据', '需申请（周期以月计）']];
+    c.expect.innerHTML = expect.map(r =>
+      '<tr><td>' + r[0] + '</td><td class="num">' + r[1] + '</td></tr>'
+    ).join('');
+
+    const ukb = !isA3 && c.data.value === 'ukb';
+    c.warn.hidden = !ukb;
+    c.warn.textContent = ukb ? '无授权不可运行，需先申请（周期以月计）。' : '';
+  }
+
+  function fallbackCopy(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function copyText(text) {
+    let ok = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch (e) {
+      ok = false;
+    }
+    if (!ok) ok = fallbackCopy(text);
+    return ok;
+  }
+
+  function isConnected(n, edges) {
+    if (n <= 0) return false;
+    if (n === 1) return true;
+    const adj = adjacency(n, edges);
+    const seen = new Uint8Array(n);
+    const stack = [0];
+    seen[0] = 1;
+    let count = 1;
+    while (stack.length) {
+      const u = stack.pop();
+      for (const v of adj[u]) {
+        if (!seen[v]) { seen[v] = 1; count++; stack.push(v); }
+      }
+    }
+    return count === n;
+  }
+
+  function countComponents(n, edges) {
+    if (n <= 0) return 0;
+    const adj = adjacency(n, edges);
+    const seen = new Uint8Array(n);
+    let comps = 0;
+    for (let s = 0; s < n; s++) {
+      if (seen[s]) continue;
+      comps++;
+      const stack = [s];
+      seen[s] = 1;
+      while (stack.length) {
+        const u = stack.pop();
+        for (const v of adj[u]) if (!seen[v]) { seen[v] = 1; stack.push(v); }
+      }
+    }
+    return comps;
+  }
+
+  function parseEdgeText(text) {
+    const lines = String(text).replace(/^\uFEFF/, '').split(/\r?\n/);
+    const ids = new Set();
+    const pairs = [];
+    let skipped = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i].trim();
+      if (!raw || raw.startsWith('#') || raw.startsWith('%')) continue;
+      let parts = raw.includes(',') ? raw.split(',') : raw.split(/\s+/);
+      parts = parts.map(s => s.trim()).filter(s => s.length);
+      if (parts.length !== 2) {
+        throw { line: i + 1, msg: '应有 2 个字段，实际 ' + parts.length + ' 个' };
+      }
+      if (!/^\d+$/.test(parts[0]) || !/^\d+$/.test(parts[1])) {
+        throw { line: i + 1, msg: '节点编号必须是非负整数' };
+      }
+      const u = Number(parts[0]), v = Number(parts[1]);
+      if (!Number.isSafeInteger(u) || !Number.isSafeInteger(v)) {
+        throw { line: i + 1, msg: '节点编号超出安全整数范围' };
+      }
+      if (u === v) { skipped++; continue; }
+      ids.add(u); ids.add(v);
+      pairs.push([u, v]);
+    }
+    if (!pairs.length) throw { line: 0, msg: '没有有效边' };
+    if (ids.size > MAX_FILE_NODES) {
+      throw { line: 0, msg: '点数 ' + ids.size + ' 超过上限 ' + MAX_FILE_NODES };
+    }
+    const sorted = Array.from(ids).sort((a, b) => a - b);
+    const index = new Map(sorted.map((id, i) => [id, i]));
+    const seen = new Set();
+    const edges = [];
+    for (const [u, v] of pairs) {
+      const a = index.get(u), b = index.get(v);
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      const k = lo + ',' + hi;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      edges.push([lo, hi]);
+    }
+    const n = sorted.length;
+    const comps = countComponents(n, edges);
+    return { n: n, edges: edges, connected: comps === 1, components: comps, skipped: skipped, lines: lines.length };
+  }
+
+  function setFileInfo(text, cls) {
+    fileInfo.className = 'file-info' + (cls ? ' ' + cls : '');
+    fileInfo.textContent = text;
+  }
+
+  function loadFile(file) {
+    if (!file) return;
+    if (!/\.(txt|csv|edges|mtx)$/i.test(file.name)) {
+      setFileInfo('不支持的文件类型：' + file.name + '（需要 .txt / .csv / .edges / .mtx）。', 'err');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function () {
+      try {
+        const parsed = parseEdgeText(String(reader.result || ''));
+        imported = {
+          name: file.name, n: parsed.n, edges: parsed.edges,
+          connected: parsed.connected, components: parsed.components, skipped: parsed.skipped
+        };
+        a0.fileOption.disabled = false;
+        a0.type.value = 'file';
+        a0.n.disabled = true;
+        fileClear.hidden = false;
+        setFileInfo('已载入 ' + file.name + '：点数 n = ' + parsed.n + '，边数 m = ' + parsed.edges.length +
+          '，连通：' + (parsed.connected ? '是（1 个分量）' : '否（' + parsed.components + ' 个分量）') +
+          (parsed.skipped ? '；忽略自环 ' + parsed.skipped + ' 条' : '') + '。文件不写入链接，刷新后需重新拖入。', 'ok');
+        renderA0();
+        afterChange();
+      } catch (err) {
+        const msg = err && err.line ? '第 ' + err.line + ' 行格式错误：' + err.msg + '。' : '解析失败：' + (err && err.msg ? err.msg : '未知原因') + '。';
+        setFileInfo(msg, 'err');
+      }
+    };
+    reader.onerror = function () {
+      setFileInfo('读取失败：无法读取该文件。', 'err');
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  if (dropzone) {
+    dropzone.addEventListener('click', function () { fileInput.click(); });
+    dropzone.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+    });
+    ['dragenter', 'dragover'].forEach(ev => dropzone.addEventListener(ev, function (e) {
+      e.preventDefault(); dropzone.classList.add('over');
+    }));
+    ['dragleave', 'drop'].forEach(ev => dropzone.addEventListener(ev, function (e) {
+      e.preventDefault(); dropzone.classList.remove('over');
+    }));
+    dropzone.addEventListener('drop', function (e) {
+      const f = e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files[0] : null;
+      loadFile(f);
+    });
+  }
+  if (fileInput) {
+    fileInput.addEventListener('change', function () {
+      loadFile(fileInput.files && fileInput.files[0]);
+      fileInput.value = '';
+    });
+  }
+  if (fileClear) {
+    fileClear.addEventListener('click', function () {
+      imported = null;
+      a0.fileOption.disabled = true;
+      a0.n.disabled = false;
+      if (a0.type.value === 'file') a0.type.value = 'two';
+      fileClear.hidden = true;
+      setFileInfo('', '');
+      renderA0();
+      afterChange();
+    });
+  }
+
+  function debounce(fn, ms) {
+    let timer = 0;
+    return function () {
+      clearTimeout(timer);
+      timer = setTimeout(fn, ms);
+    };
+  }
+  const a0Run = debounce(function () { renderA0(); afterChange(); }, 40);
+  const a2Run = debounce(function () { renderA2(); afterChange(); }, 60);
+  const b3Run = debounce(function () { renderB3(); afterChange(); }, 60);
+
+  a0.type.addEventListener('change', function () {
+    a0.n.disabled = a0.type.value === 'file';
+    renderA0(); afterChange();
+  });
+  a0.layout.addEventListener('change', function () { renderA0(); afterChange(); });
+  a0.n.addEventListener('input', a0Run);
+  a0.iter.addEventListener('input', a0Run);
+  a0.seed.addEventListener('input', a0Run);
+
+  a2.n.addEventListener('input', a2Run);
+  a2.layout.addEventListener('change', function () { renderA2(); afterChange(); });
+  a2.views.addEventListener('input', a2Run);
+  a2.wo.addEventListener('input', a2Run);
+  a2.we.addEventListener('input', a2Run);
+
+  b3.type.addEventListener('change', function () { renderB3(); afterChange(); });
+  b3.n.addEventListener('input', b3Run);
+  b3.seed.addEventListener('input', b3Run);
+  b3.lam.addEventListener('input', b3Run);
+
+  [c.exp, c.graph, c.order, c.min, c.data, c.nvar, c.discover].forEach(el => {
+    if (el) el.addEventListener('change', function () { renderCmd(); afterChange(); });
+  });
+  c.root.addEventListener('input', function () { renderCmd(); afterChange(); });
+
+  if (c.copy) {
+    c.copy.addEventListener('click', async function () {
+      const ok = await copyText(c.cmd.textContent);
+      c.copy.textContent = ok ? '已复制' : '复制失败，请手动选择';
+      setTimeout(function () { c.copy.textContent = '复制'; }, 1300);
+    });
+  }
+
+  if (copyLinkBtn) {
+    copyLinkBtn.addEventListener('click', async function () {
+      const copiedURL = syncURL() || location.href;
+      const ok = await copyText(copiedURL);
+      let note = ok ? '已复制当前链接。' : '复制失败，请手动复制地址栏。';
+      if (a0.type.value === 'file') {
+        note += ' 本地边表内容不写入链接，打开后需重新拖入文件。';
+      }
+      linkNote.textContent = note;
+      copyLinkBtn.textContent = ok ? '已复制' : '复制失败';
+      setTimeout(function () { copyLinkBtn.textContent = '复制当前链接'; }, 1600);
+    });
+  }
+
+  document.querySelectorAll('.side nav a').forEach(a => {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      const exp = a.getAttribute('data-exp');
+      if (!EXP_IDS.includes(exp)) return;
+      dismissIssues();
+      activate(exp);
+      syncURL();
+    });
+  });
+
+  window.addEventListener('hashchange', function () {
+    const h = location.hash.replace(/^#/, '');
+    if (EXP_IDS.includes(h)) {
+      dismissIssues();
+      activate(h);
+      syncURL();
+    }
+  });
+
+  const initial = readState();
+  applyState(initial);
+})();
+
+</script>
+</body>
+</html>
